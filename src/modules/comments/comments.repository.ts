@@ -1,29 +1,29 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import {
+  IComment,
+  ICommentCreateInput,
+  ICommentsRepository,
+} from '../../common/interfaces';
 import { decodeCursor } from '../../utils/cursor-pagination.util';
 import { Comment } from './entities/comment.entity';
 
 @Injectable()
-export class CommentsRepository {
+export class CommentsRepository implements ICommentsRepository {
   constructor(
     @InjectRepository(Comment)
     private readonly repo: Repository<Comment>,
-  ) {}
+  ) { }
 
-  async findById(id: string): Promise<Comment | null> {
+  async findById(id: string): Promise<IComment | null> {
     return this.repo.findOne({
       where: { id },
       relations: ['user'],
     });
   }
 
-  async create(data: {
-    blogId: string;
-    userId: string;
-    parentId?: string | null;
-    content: string;
-  }): Promise<Comment> {
+  async create(data: ICommentCreateInput): Promise<IComment> {
     const c = this.repo.create({
       blogId: data.blogId,
       userId: data.userId,
@@ -37,7 +37,7 @@ export class CommentsRepository {
     blogId: string,
     cursor?: string,
     limit = 30,
-  ): Promise<Comment[]> {
+  ): Promise<IComment[]> {
     const qb = this.repo
       .createQueryBuilder('c')
       .leftJoinAndSelect('c.user', 'user')

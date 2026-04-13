@@ -30,7 +30,7 @@ export class Blog {
   @Column({ name: 'author_id' })
   authorId: string;
 
-  @ManyToOne(() => User, { onDelete: 'CASCADE' })
+  @ManyToOne(() => User, (u) => u.blogs, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'author_id' })
   author: User;
 

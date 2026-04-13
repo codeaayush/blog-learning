@@ -9,30 +9,34 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import type { Cache } from 'cache-manager';
 import { BlogStatus } from '../../common/enums/blog-status.enum';
 import { Role } from '../../common/enums/role.enum';
+import {
+  IBlog,
+  IBlogDetailResponse,
+  IBlogListResponse,
+  IBlogsService,
+  IBlogCreateParams,
+  IBlogQueryParams,
+  IBlogUpdateParams,
+  ICursorPaginatedResponse,
+  IEngagementState,
+  IUserContext,
+} from '../../common/interfaces';
 import { createCursorFromEntity } from '../../utils/cursor-pagination.util';
 import { slugify } from '../../utils/slug.util';
 import { BlogCreatedEvent } from './events/blog-created.event';
 import { BlogsRepository } from './blogs.repository';
-import { Blog } from './entities/blog.entity';
 
 const POPULAR_TTL_MS = 120_000;
 
 @Injectable()
-export class BlogsService {
+export class BlogsService implements IBlogsService {
   constructor(
     private readonly blogsRepository: BlogsRepository,
     @Inject(CACHE_MANAGER) private readonly cache: Cache,
     private readonly events: EventEmitter2,
-  ) {}
+  ) { }
 
-  async listPublic(dto: {
-    cursor?: string;
-    limit: number;
-    status?: BlogStatus;
-    authorId?: string;
-    tag?: string;
-    q?: string;
-  }) {
+  async listPublic(dto: IBlogQueryParams): Promise<ICursorPaginatedResponse<IBlogListResponse>> {
     const rows = await this.blogsRepository.findWithCursor({
       cursor: dto.cursor,
       limit: dto.limit,
@@ -56,14 +60,8 @@ export class BlogsService {
 
   async listMine(
     userId: string,
-    dto: {
-      cursor?: string;
-      limit: number;
-      status?: BlogStatus;
-      tag?: string;
-      q?: string;
-    },
-  ) {
+    dto: Omit<IBlogQueryParams, 'authorId'>,
+  ): Promise<ICursorPaginatedResponse<IBlogListResponse>> {
     const rows = await this.blogsRepository.findWithCursor({
       cursor: dto.cursor,
       limit: dto.limit,
@@ -86,7 +84,7 @@ export class BlogsService {
     };
   }
 
-  async popular(limit: number) {
+  async popular(limit: number): Promise<IBlogListResponse[]> {
     const key = `blogs:popular:${limit}`;
     const hit =
       await this.cache.get<ReturnType<BlogsService['mapBlog']>[]>(key);
@@ -97,7 +95,7 @@ export class BlogsService {
     return mapped;
   }
 
-  async getBySlug(slug: string, user?: { sub: string; role: Role }) {
+  async getBySlug(slug: string, user?: IUserContext): Promise<IBlogDetailResponse> {
     const blog = await this.blogsRepository.findBySlug(slug);
     if (!blog) throw new NotFoundException('Blog not found');
     if (blog.status !== BlogStatus.Published) {
@@ -109,7 +107,7 @@ export class BlogsService {
     return this.mapBlog(blog, true);
   }
 
-  async getById(id: string, user?: { sub: string; role: Role }) {
+  async getById(id: string, user?: IUserContext): Promise<IBlogDetailResponse> {
     const blog = await this.blogsRepository.findById(id);
     if (!blog) throw new NotFoundException('Blog not found');
     if (blog.status !== BlogStatus.Published) {
@@ -122,14 +120,8 @@ export class BlogsService {
 
   async create(
     authorId: string,
-    dto: {
-      title: string;
-      content: string;
-      excerpt?: string;
-      status?: BlogStatus;
-      tagIds?: string[];
-    },
-  ) {
+    dto: IBlogCreateParams,
+  ): Promise<IBlogDetailResponse> {
     const slug = await this.ensureUniqueSlug(slugify(dto.title));
     const status = dto.status ?? BlogStatus.Draft;
     const publishedAt = status === BlogStatus.Published ? new Date() : null;
@@ -153,15 +145,9 @@ export class BlogsService {
 
   async update(
     id: string,
-    user: { sub: string; role: Role },
-    dto: {
-      title?: string;
-      content?: string;
-      excerpt?: string;
-      status?: BlogStatus;
-      tagIds?: string[];
-    },
-  ) {
+    user: IUserContext,
+    dto: IBlogUpdateParams,
+  ): Promise<IBlogDetailResponse> {
     const blog = await this.blogsRepository.findById(id);
     if (!blog) throw new NotFoundException('Blog not found');
     this.assertCanEdit(user, blog);
@@ -185,7 +171,7 @@ export class BlogsService {
     return this.mapBlog((await this.blogsRepository.findById(id))!, true);
   }
 
-  async remove(id: string, user: { sub: string; role: Role }) {
+  async remove(id: string, user: IUserContext): Promise<{ ok: boolean }> {
     const blog = await this.blogsRepository.findById(id);
     if (!blog) throw new NotFoundException('Blog not found');
     this.assertCanEdit(user, blog);
@@ -194,7 +180,7 @@ export class BlogsService {
     return { ok: true };
   }
 
-  async setLike(userId: string, blogId: string, like: boolean) {
+  async setLike(userId: string, blogId: string, like: boolean): Promise<{ liked: boolean }> {
     const blog = await this.blogsRepository.findById(blogId);
     if (!blog || blog.status !== BlogStatus.Published) {
       throw new NotFoundException('Blog not found');
@@ -204,7 +190,7 @@ export class BlogsService {
     return { liked: like };
   }
 
-  async setBookmark(userId: string, blogId: string, bookmark: boolean) {
+  async setBookmark(userId: string, blogId: string, bookmark: boolean): Promise<{ bookmarked: boolean }> {
     const blog = await this.blogsRepository.findById(blogId);
     if (!blog || blog.status !== BlogStatus.Published) {
       throw new NotFoundException('Blog not found');
@@ -213,7 +199,7 @@ export class BlogsService {
     return { bookmarked: bookmark };
   }
 
-  async getEngagement(userId: string, blogId: string) {
+  async getEngagement(userId: string, blogId: string): Promise<IEngagementState> {
     const [liked, bookmarked] = await Promise.all([
       this.blogsRepository.hasLiked(userId, blogId),
       this.blogsRepository.hasBookmarked(userId, blogId),
@@ -221,18 +207,20 @@ export class BlogsService {
     return { liked, bookmarked };
   }
 
-  private assertCanEdit(user: { sub: string; role: Role }, blog: Blog) {
+  private assertCanEdit(user: IUserContext, blog: IBlog): void {
     if (user.role === Role.Admin) return;
     if (user.role === Role.Author && blog.authorId === user.sub) return;
     throw new ForbiddenException('Cannot modify this blog');
   }
 
+  // TODO: [CODE REVIEW] Add max iteration limit to prevent infinite loop on slug collision attacks
   private async ensureUniqueSlug(
     base: string,
     excludeId?: string,
   ): Promise<string> {
     const slug = base || 'post';
     let n = 0;
+    // TODO: [CODE REVIEW] Consider: while (n < MAX_SLUG_ATTEMPTS) with proper error handling
     while (true) {
       const candidate = n === 0 ? slug : `${slug}-${n}`;
       const existing = await this.blogsRepository.findBySlug(candidate);
@@ -241,12 +229,15 @@ export class BlogsService {
     }
   }
 
+  // TODO: [CODE REVIEW] Hardcoded cache keys - consider using a pattern-based invalidation or tracking all limit values
   private async invalidatePopularCache() {
     await this.cache.del('blogs:popular:10');
     await this.cache.del('blogs:popular:20');
   }
 
-  private mapBlog(b: Blog, detail = false) {
+  private mapBlog(b: IBlog, detail: true): IBlogDetailResponse;
+  private mapBlog(b: IBlog, detail?: false): IBlogListResponse;
+  private mapBlog(b: IBlog, detail = false): IBlogListResponse | IBlogDetailResponse {
     const base = {
       id: b.id,
       title: b.title,

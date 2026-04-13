@@ -26,7 +26,7 @@ import { UpdateBlogDto } from './dto/update-blog.dto';
 @ApiTags('blogs')
 @Controller({ path: 'blogs', version: '1' })
 export class BlogsController {
-  constructor(private readonly blogsService: BlogsService) {}
+  constructor(private readonly blogsService: BlogsService) { }
 
   @Public()
   @Get()
@@ -43,6 +43,7 @@ export class BlogsController {
     });
   }
 
+  // TODO: [CODE REVIEW] Use DTO with class-validator for limit instead of manual parsing
   @Public()
   @Get('popular')
   @ApiOperation({ summary: 'Popular blogs (cached)' })

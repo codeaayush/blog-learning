@@ -18,6 +18,7 @@ export class LoggingInterceptor implements NestInterceptor {
       url: string;
     }>();
     const start = Date.now();
+    // TODO: [CODE REVIEW] Add catchError operator to log failed requests with status code and error details
     return next.handle().pipe(
       tap(() => {
         const ms = Date.now() - start;

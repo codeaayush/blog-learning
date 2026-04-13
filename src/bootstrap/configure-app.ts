@@ -40,6 +40,7 @@ export function configureHttpApp(app: INestApplication): void {
   const document = SwaggerModule.createDocument(app, swaggerConfig);
   SwaggerModule.setup('api/docs', app, document);
 
+  // TODO: [CODE REVIEW] CORS is disabled when CORS_ORIGIN is not set - consider secure default (deny all or specific origins)
   const cors = process.env.CORS_ORIGIN;
   if (cors) {
     app.enableCors({ origin: cors.split(',').map((o) => o.trim()) });

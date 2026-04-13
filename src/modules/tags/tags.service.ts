@@ -3,22 +3,28 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import {
+  ITagCreateParams,
+  ITagResponse,
+  ITagsService,
+  ITagUpdateParams,
+} from '../../common/interfaces';
 import { slugify } from '../../utils/slug.util';
 import { TagsRepository } from './tags.repository';
 
 @Injectable()
-export class TagsService {
-  constructor(private readonly tagsRepository: TagsRepository) {}
+export class TagsService implements ITagsService {
+  constructor(private readonly tagsRepository: TagsRepository) { }
 
-  findAll() {
+  async findAll(): Promise<ITagResponse[]> {
     return this.tagsRepository.findAll();
   }
 
-  search(q: string) {
+  async search(q: string): Promise<ITagResponse[]> {
     return this.tagsRepository.search(q);
   }
 
-  async create(dto: { name: string; slug?: string }) {
+  async create(dto: ITagCreateParams): Promise<ITagResponse> {
     const slug = dto.slug ? slugify(dto.slug) : slugify(dto.name);
     const existing = await this.tagsRepository.findBySlug(slug);
     if (existing) {
@@ -27,7 +33,7 @@ export class TagsService {
     return this.tagsRepository.create({ name: dto.name.trim(), slug });
   }
 
-  async update(id: string, dto: { name?: string; slug?: string }) {
+  async update(id: string, dto: ITagUpdateParams): Promise<ITagResponse> {
     const tag = await this.tagsRepository.findById(id);
     if (!tag) throw new NotFoundException('Tag not found');
     const name = dto.name?.trim() ?? tag.name;
@@ -41,7 +47,7 @@ export class TagsService {
     return this.tagsRepository.update(id, { name, slug });
   }
 
-  async remove(id: string) {
+  async remove(id: string): Promise<{ ok: boolean }> {
     const tag = await this.tagsRepository.findById(id);
     if (!tag) throw new NotFoundException('Tag not found');
     await this.tagsRepository.delete(id);

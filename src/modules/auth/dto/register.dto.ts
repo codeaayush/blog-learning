@@ -25,6 +25,7 @@ export class RegisterDto {
   @MaxLength(120)
   displayName: string;
 
+  // TODO: [CODE REVIEW] Remove this field - exposing role in API creates confusion; it's ignored anyway
   @ApiPropertyOptional({
     enum: Role,
     description: 'Ignored for public register',

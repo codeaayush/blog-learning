@@ -2,25 +2,21 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, In, Repository } from 'typeorm';
 import { BlogStatus } from '../../common/enums/blog-status.enum';
+import {
+  IBlog,
+  IBlogCreateInput,
+  IBlogCursorParams,
+  IBlogUpdateInput,
+  IBlogsRepository,
+} from '../../common/interfaces';
 import { decodeCursor } from '../../utils/cursor-pagination.util';
 import { Tag } from '../tags/entities/tag.entity';
 import { Blog } from './entities/blog.entity';
 import { BlogLike } from './entities/blog-like.entity';
 import { Bookmark } from './entities/bookmark.entity';
 
-export interface BlogCursorParams {
-  cursor?: string;
-  limit: number;
-  status?: BlogStatus;
-  authorId?: string;
-  /** When true and authorId set, list all statuses if status omitted */
-  authorOwnList?: boolean;
-  tagSlug?: string;
-  search?: string;
-}
-
 @Injectable()
-export class BlogsRepository {
+export class BlogsRepository implements IBlogsRepository {
   constructor(
     @InjectRepository(Blog)
     private readonly repo: Repository<Blog>,
@@ -30,23 +26,23 @@ export class BlogsRepository {
     private readonly bookmarksRepo: Repository<Bookmark>,
     @InjectRepository(Tag)
     private readonly tagsRepo: Repository<Tag>,
-  ) {}
+  ) { }
 
-  async findById(id: string): Promise<Blog | null> {
+  async findById(id: string): Promise<IBlog | null> {
     return this.repo.findOne({
       where: { id },
       relations: ['tags', 'author'],
     });
   }
 
-  async findBySlug(slug: string): Promise<Blog | null> {
+  async findBySlug(slug: string): Promise<IBlog | null> {
     return this.repo.findOne({
       where: { slug },
       relations: ['tags', 'author'],
     });
   }
 
-  async create(data: Partial<Blog> & { tagIds?: string[] }): Promise<Blog> {
+  async create(data: IBlogCreateInput): Promise<IBlog> {
     const { tagIds, ...rest } = data;
     const blog = this.repo.create(rest);
     if (tagIds?.length) {
@@ -59,8 +55,8 @@ export class BlogsRepository {
 
   async update(
     id: string,
-    data: Partial<Blog> & { tagIds?: string[] },
-  ): Promise<Blog | null> {
+    data: IBlogUpdateInput,
+  ): Promise<IBlog | null> {
     const blog = await this.findById(id);
     if (!blog) return null;
     const { tagIds, ...scalar } = data;
@@ -81,7 +77,7 @@ export class BlogsRepository {
     await this.repo.increment({ id }, 'viewCount', 1);
   }
 
-  async findWithCursor(params: BlogCursorParams): Promise<Blog[]> {
+  async findWithCursor(params: IBlogCursorParams): Promise<IBlog[]> {
     const qb = this.repo
       .createQueryBuilder('blog')
       .leftJoinAndSelect('blog.author', 'author')
@@ -106,6 +102,7 @@ export class BlogsRepository {
       qb.andWhere('tags.slug = :tagSlug', { tagSlug: params.tagSlug });
     }
 
+    // TODO: [CODE REVIEW] Escape special LIKE characters (%, _, \) in search input to prevent pattern injection
     if (params.search) {
       qb.andWhere(
         new Brackets((q) => {
@@ -135,7 +132,7 @@ export class BlogsRepository {
     return qb.getMany();
   }
 
-  async findPopular(limit: number): Promise<Blog[]> {
+  async findPopular(limit: number): Promise<IBlog[]> {
     return this.repo.find({
       where: { status: BlogStatus.Published },
       order: { likeCount: 'DESC', viewCount: 'DESC' },

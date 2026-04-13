@@ -1,25 +1,26 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { LessThan, Repository } from 'typeorm';
+import {
+  IRefreshToken,
+  IRefreshTokenCreateInput,
+  IRefreshTokensRepository,
+} from '../../common/interfaces';
 import { RefreshToken } from './entities/refresh-token.entity';
 
 @Injectable()
-export class RefreshTokensRepository {
+export class RefreshTokensRepository implements IRefreshTokensRepository {
   constructor(
     @InjectRepository(RefreshToken)
     private readonly repo: Repository<RefreshToken>,
-  ) {}
+  ) { }
 
-  async create(data: {
-    userId: string;
-    tokenHash: string;
-    expiresAt: Date;
-  }): Promise<RefreshToken> {
+  async create(data: IRefreshTokenCreateInput): Promise<IRefreshToken> {
     const row = this.repo.create(data);
     return this.repo.save(row);
   }
 
-  async findById(id: string): Promise<RefreshToken | null> {
+  async findById(id: string): Promise<IRefreshToken | null> {
     return this.repo.findOne({ where: { id } });
   }
 
@@ -38,13 +39,13 @@ export class RefreshTokensRepository {
   async findValidByUserAndHash(
     userId: string,
     tokenHash: string,
-  ): Promise<RefreshToken | null> {
+  ): Promise<IRefreshToken | null> {
     return this.repo.findOne({
       where: { userId, tokenHash },
     });
   }
 
-  async findByTokenHash(tokenHash: string): Promise<RefreshToken | null> {
+  async findByTokenHash(tokenHash: string): Promise<IRefreshToken | null> {
     return this.repo.findOne({ where: { tokenHash } });
   }
 }

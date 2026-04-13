@@ -18,7 +18,7 @@ export class BlogLike {
   @PrimaryColumn({ name: 'blog_id' })
   blogId: string;
 
-  @ManyToOne(() => User, { onDelete: 'CASCADE' })
+  @ManyToOne(() => User, (u) => u.likes, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'user_id' })
   user: User;
 

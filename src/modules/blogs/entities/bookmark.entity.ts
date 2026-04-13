@@ -18,7 +18,7 @@ export class Bookmark {
   @PrimaryColumn({ name: 'blog_id' })
   blogId: string;
 
-  @ManyToOne(() => User, { onDelete: 'CASCADE' })
+  @ManyToOne(() => User, (u) => u.bookmarks, { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'user_id' })
   user: User;
 

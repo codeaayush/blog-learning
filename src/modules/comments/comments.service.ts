@@ -6,18 +6,29 @@ import {
 } from '@nestjs/common';
 import { BlogStatus } from '../../common/enums/blog-status.enum';
 import { Role } from '../../common/enums/role.enum';
+import {
+  ICommentCreateParams,
+  ICommentResponse,
+  ICommentsService,
+  ICursorPaginatedResponse,
+  IUserContext,
+} from '../../common/interfaces';
 import { createCursorFromEntity } from '../../utils/cursor-pagination.util';
 import { BlogsRepository } from '../blogs/blogs.repository';
 import { CommentsRepository } from './comments.repository';
 
 @Injectable()
-export class CommentsService {
+export class CommentsService implements ICommentsService {
   constructor(
     private readonly commentsRepository: CommentsRepository,
     private readonly blogsRepository: BlogsRepository,
-  ) {}
+  ) { }
 
-  async list(blogId: string, cursor?: string, limit = 30) {
+  async list(
+    blogId: string,
+    cursor?: string,
+    limit = 30,
+  ): Promise<ICursorPaginatedResponse<ICommentResponse>> {
     const blog = await this.blogsRepository.findById(blogId);
     if (!blog || blog.status !== BlogStatus.Published) {
       throw new NotFoundException('Blog not found');
@@ -48,15 +59,18 @@ export class CommentsService {
     };
   }
 
+  // TODO: [CODE REVIEW] Add rate limiting for comment creation to prevent spam
+  // TODO: [CODE REVIEW] Consider adding content sanitization to prevent XSS in comment content
   async create(
     blogId: string,
     userId: string,
-    dto: { content: string; parentId?: string },
-  ) {
+    dto: ICommentCreateParams,
+  ): Promise<ICommentResponse> {
     const blog = await this.blogsRepository.findById(blogId);
     if (!blog || blog.status !== BlogStatus.Published) {
       throw new NotFoundException('Blog not found');
     }
+    // TODO: [CODE REVIEW] Add max nesting depth check to prevent deeply nested comment threads
     if (dto.parentId) {
       const parent = await this.commentsRepository.findById(dto.parentId);
       if (!parent || parent.blogId !== blogId) {
@@ -73,7 +87,7 @@ export class CommentsService {
     return full;
   }
 
-  async remove(commentId: string, user: { sub: string; role: Role }) {
+  async remove(commentId: string, user: IUserContext): Promise<{ ok: boolean }> {
     const c = await this.commentsRepository.findById(commentId);
     if (!c) throw new NotFoundException('Comment not found');
     if (user.role !== Role.Admin && c.userId !== user.sub) {

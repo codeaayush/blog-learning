@@ -51,6 +51,7 @@ class EnvironmentVariables {
   @IsString()
   DATABASE_SYNC?: string;
 
+  // TODO: [CODE REVIEW] REDIS_HOST is required even when USE_REDIS='false' - make it conditionally required
   @IsString()
   REDIS_HOST: string;
 

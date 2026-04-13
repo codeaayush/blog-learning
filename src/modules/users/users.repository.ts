@@ -2,29 +2,29 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Role } from '../../common/enums/role.enum';
+import {
+  IUser,
+  IUserCreateInput,
+  IUsersRepository,
+} from '../../common/interfaces';
 import { User } from './entities/user.entity';
 
 @Injectable()
-export class UsersRepository {
+export class UsersRepository implements IUsersRepository {
   constructor(
     @InjectRepository(User)
     private readonly repo: Repository<User>,
-  ) {}
+  ) { }
 
-  async findById(id: string): Promise<User | null> {
+  async findById(id: string): Promise<IUser | null> {
     return this.repo.findOne({ where: { id } });
   }
 
-  async findByEmail(email: string): Promise<User | null> {
+  async findByEmail(email: string): Promise<IUser | null> {
     return this.repo.findOne({ where: { email: email.toLowerCase() } });
   }
 
-  async create(data: {
-    email: string;
-    passwordHash: string;
-    displayName: string;
-    role?: Role;
-  }): Promise<User> {
+  async create(data: IUserCreateInput): Promise<IUser> {
     const user = this.repo.create({
       email: data.email.toLowerCase(),
       passwordHash: data.passwordHash,
@@ -52,7 +52,7 @@ export class UsersRepository {
   async findAllPaginated(
     skip: number,
     take: number,
-  ): Promise<[User[], number]> {
+  ): Promise<[IUser[], number]> {
     return this.repo.findAndCount({
       order: { createdAt: 'DESC' },
       skip,

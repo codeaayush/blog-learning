@@ -5,6 +5,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { CacheModule } from '@nestjs/cache-manager';
+// TODO: [CODE REVIEW] Clean up commented imports - either implement BullMQ/Redis features or remove dead code
 // import { BullModule } from '@nestjs/bullmq';
 import { WinstonModule } from 'nest-winston';
 import * as winston from 'winston';
@@ -88,29 +89,6 @@ const bullImports: never[] = [];
         logging: config.get('NODE_ENV') === 'development',
       }),
     }),
-    CacheModule.registerAsync({
-      isGlobal: true,
-      // imports/inject were only needed for redisStore + REDIS_* env (see commented block below)
-      // imports: [ConfigModule],
-      // inject: [ConfigService],
-      useFactory: async () => {
-        // Redis-backed cache (commented out)
-        // useFactory: async (config: ConfigService) => {
-        //   if (config.get<string>('USE_REDIS') === 'false') {
-        //     return { ttl: 120_000 };
-        //   }
-        //   const store = await redisStore({
-        //     socket: {
-        //       host: config.getOrThrow<string>('REDIS_HOST'),
-        //       port: config.getOrThrow<number>('REDIS_PORT'),
-        //     },
-        //     password: config.get<string>('REDIS_PASSWORD') || undefined,
-        //   });
-        //   return { store, ttl: 120_000 };
-        // },
-        return { ttl: 120_000 };
-      },
-    }),
     ...bullImports,
     ThrottlerModule.forRoot([
       {
@@ -132,4 +110,4 @@ const bullImports: never[] = [];
     { provide: APP_INTERCEPTOR, useClass: LoggingInterceptor },
   ],
 })
-export class AppModule {}
+export class AppModule { }

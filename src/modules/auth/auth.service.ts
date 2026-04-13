@@ -8,14 +8,19 @@ import { JwtService } from '@nestjs/jwt';
 import { createHash, randomBytes } from 'crypto';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Role } from '../../common/enums/role.enum';
-import { JwtPayload } from '../../common/interfaces/jwt-payload.interface';
+import {
+  IAuthService,
+  IAuthTokens,
+  IRegisterInput,
+  JwtPayload,
+} from '../../common/interfaces';
 import { UsersService } from '../users/users.service';
 import { UsersRepository } from '../users/users.repository';
 import { RefreshTokensRepository } from '../users/refresh-tokens.repository';
 import { UserRegisteredEvent } from './events/user-registered.event';
 
 @Injectable()
-export class AuthService {
+export class AuthService implements IAuthService {
   constructor(
     private readonly usersService: UsersService,
     private readonly usersRepository: UsersRepository,
@@ -23,18 +28,16 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly config: ConfigService,
     private readonly eventEmitter: EventEmitter2,
-  ) {}
+  ) { }
 
-  async register(dto: {
-    email: string;
-    password: string;
-    displayName: string;
-  }) {
+  // TODO: [CODE REVIEW] Remove redundant try-catch block - it catches and rethrows all exceptions without any transformation
+  async register(dto: IRegisterInput): Promise<IAuthTokens> {
     try {
       const user = await this.usersService.createUser({
         ...dto,
         role: Role.Reader,
       });
+      // TODO: [CODE REVIEW] Wrap event emission in try-catch to prevent registration failure if event handler throws
       this.eventEmitter.emit(
         'user.registered',
         new UserRegisteredEvent(user.id, user.email),
@@ -46,7 +49,7 @@ export class AuthService {
     }
   }
 
-  async login(email: string, password: string) {
+  async login(email: string, password: string): Promise<IAuthTokens> {
     const user = await this.usersService.findEntityByEmail(email);
     if (!user) {
       throw new UnauthorizedException('Invalid credentials');
@@ -61,7 +64,7 @@ export class AuthService {
     return this.issueTokens(user.id, user.email, user.role, user.tokenVersion);
   }
 
-  async refresh(refreshToken: string) {
+  async refresh(refreshToken: string): Promise<IAuthTokens> {
     const hash = hashOpaque(refreshToken);
     const row = await this.refreshTokensRepository.findByTokenHash(hash);
     if (!row || row.expiresAt < new Date()) {
@@ -73,7 +76,7 @@ export class AuthService {
     return this.issueTokens(user.id, user.email, user.role, user.tokenVersion);
   }
 
-  async logout(userId: string) {
+  async logout(userId: string): Promise<void> {
     await this.refreshTokensRepository.deleteByUserId(userId);
     await this.usersService.bumpTokenVersion(userId);
   }
@@ -83,7 +86,7 @@ export class AuthService {
     email: string,
     role: Role,
     tokenVersion: number,
-  ) {
+  ): Promise<IAuthTokens> {
     const payload: JwtPayload = {
       sub: userId,
       email,
