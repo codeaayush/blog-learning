@@ -22,6 +22,7 @@ declare class EnvironmentVariables {
     JWT_REFRESH_EXPIRES_DAYS?: number;
     CORS_ORIGIN?: string;
     USE_REDIS?: string;
+    USE_DATABASE?: string;
 }
 export declare function validateEnv(config: Record<string, unknown>): EnvironmentVariables;
 export {};

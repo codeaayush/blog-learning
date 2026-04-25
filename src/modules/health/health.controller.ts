@@ -1,12 +1,14 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Optional } from '@nestjs/common';
 import {
   HealthCheck,
   HealthCheckService,
+  type HealthIndicatorFunction,
   TypeOrmHealthIndicator,
 } from '@nestjs/terminus';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
 import { Public } from '../../common/decorators/public.decorator';
+import { useDatabase } from '../../load-env';
 
 @ApiTags('health')
 @SkipThrottle()
@@ -14,7 +16,7 @@ import { Public } from '../../common/decorators/public.decorator';
 export class HealthController {
   constructor(
     private readonly health: HealthCheckService,
-    private readonly db: TypeOrmHealthIndicator,
+    @Optional() private readonly db?: TypeOrmHealthIndicator,
   ) {}
 
   @Public()
@@ -22,8 +24,13 @@ export class HealthController {
   @HealthCheck()
   @ApiOperation({ summary: 'Liveness / DB connectivity' })
   check() {
-    return this.health.check([
-      () => this.db.pingCheck('database', { timeout: 3000 }),
-    ]);
+    const checks: HealthIndicatorFunction[] = [
+      async () => ({ app: { status: 'up' } }),
+    ];
+    if (useDatabase() && this.db) {
+      checks.push(() => this.db!.pingCheck('database', { timeout: 3000 }));
+    }
+
+    return this.health.check(checks);
   }
 }

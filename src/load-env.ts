@@ -16,8 +16,16 @@ const useRedisByDefault =
 if (process.env.USE_REDIS === undefined || process.env.USE_REDIS === '') {
   process.env.USE_REDIS = useRedisByDefault ? 'true' : 'false';
 }
+if (process.env.USE_DATABASE === undefined || process.env.USE_DATABASE === '') {
+  process.env.USE_DATABASE = 'true';
+}
 
 /** When false, use in-memory cache and skip BullMQ (no Redis required). */
 export function useRedis(): boolean {
   return process.env.USE_REDIS !== 'false';
+}
+
+/** When false, skip TypeORM and DB-backed feature modules. */
+export function useDatabase(): boolean {
+  return process.env.USE_DATABASE !== 'false';
 }

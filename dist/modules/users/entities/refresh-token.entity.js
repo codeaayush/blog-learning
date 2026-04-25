@@ -39,7 +39,7 @@ __decorate([
     __metadata("design:type", String)
 ], RefreshToken.prototype, "tokenHash", void 0);
 __decorate([
-    (0, typeorm_1.Column)({ name: 'expires_at', type: 'timestamptz' }),
+    (0, typeorm_1.Column)({ name: 'expires_at', type: 'datetime' }),
     __metadata("design:type", Date)
 ], RefreshToken.prototype, "expiresAt", void 0);
 __decorate([

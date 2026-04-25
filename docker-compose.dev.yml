@@ -3,16 +3,17 @@
 # Then: npm run start:dev (with DATABASE_HOST=localhost in .env)
 
 services:
-  postgres:
-    image: postgres:16-alpine
+  mysql:
+    image: mysql:8.4
     environment:
-      POSTGRES_USER: blog
-      POSTGRES_PASSWORD: blog
-      POSTGRES_DB: blog
+      MYSQL_ROOT_PASSWORD: password
+      MYSQL_DATABASE: blog_db
+      MYSQL_USER: blog
+      MYSQL_PASSWORD: blog
     ports:
-      - '5432:5432'
+      - '3306:3306'
     volumes:
-      - pgdata_dev:/var/lib/postgresql/data
+      - mysqldata_dev:/var/lib/mysql
 
   redis:
     image: redis:7-alpine
@@ -20,4 +21,4 @@ services:
       - '6379:6379'
 
 volumes:
-  pgdata_dev:
+  mysqldata_dev:

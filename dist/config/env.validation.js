@@ -37,6 +37,7 @@ class EnvironmentVariables {
     JWT_REFRESH_EXPIRES_DAYS = 7;
     CORS_ORIGIN;
     USE_REDIS;
+    USE_DATABASE;
 }
 __decorate([
     (0, class_validator_1.IsOptional)(),
@@ -129,6 +130,11 @@ __decorate([
     (0, class_validator_1.IsString)(),
     __metadata("design:type", String)
 ], EnvironmentVariables.prototype, "USE_REDIS", void 0);
+__decorate([
+    (0, class_validator_1.IsOptional)(),
+    (0, class_validator_1.IsString)(),
+    __metadata("design:type", String)
+], EnvironmentVariables.prototype, "USE_DATABASE", void 0);
 function isEmpty(value) {
     return (value === undefined ||
         value === null ||
@@ -137,23 +143,35 @@ function isEmpty(value) {
 function mergeDevelopmentDefaults(config) {
     const out = { ...config };
     const prod = out.NODE_ENV === 'production';
-    const requiredInAllEnvs = [
-        'DATABASE_HOST',
-        'DATABASE_USER',
-        'DATABASE_PASSWORD',
-        'DATABASE_NAME',
-        'REDIS_HOST',
-        'JWT_ACCESS_SECRET',
-    ];
+    if (isEmpty(out.USE_DATABASE)) {
+        out.USE_DATABASE = 'true';
+    }
+    if (isEmpty(out.USE_REDIS)) {
+        const defaultUseRedis = prod || out.NODE_ENV === 'test' || process.env.CI === 'true';
+        out.USE_REDIS = defaultUseRedis ? 'true' : 'false';
+    }
+    const useDatabase = out.USE_DATABASE !== 'false';
+    const useRedis = out.USE_REDIS !== 'false';
+    const requiredKeys = ['JWT_ACCESS_SECRET'];
     const devDefaults = {
-        DATABASE_HOST: 'localhost',
-        DATABASE_USER: 'blog',
-        DATABASE_PASSWORD: 'blog',
-        DATABASE_NAME: 'blog',
-        REDIS_HOST: 'localhost',
         JWT_ACCESS_SECRET: 'development-only-jwt-secret-minimum-32-characters!',
     };
-    for (const key of requiredInAllEnvs) {
+    if (useDatabase) {
+        requiredKeys.push('DATABASE_HOST', 'DATABASE_USER', 'DATABASE_PASSWORD', 'DATABASE_NAME');
+        Object.assign(devDefaults, {
+            DATABASE_HOST: 'localhost',
+            DATABASE_USER: 'blog',
+            DATABASE_PASSWORD: 'blog',
+            DATABASE_NAME: 'blog',
+        });
+    }
+    if (useRedis) {
+        requiredKeys.push('REDIS_HOST');
+        Object.assign(devDefaults, {
+            REDIS_HOST: 'localhost',
+        });
+    }
+    for (const key of requiredKeys) {
         if (!isEmpty(out[key]))
             continue;
         if (prod) {
@@ -169,10 +187,6 @@ function mergeDevelopmentDefaults(config) {
     }
     if (isEmpty(out.PORT)) {
         out.PORT = 3000;
-    }
-    if (isEmpty(out.USE_REDIS)) {
-        const defaultUseRedis = prod || out.NODE_ENV === 'test' || process.env.CI === 'true';
-        out.USE_REDIS = defaultUseRedis ? 'true' : 'false';
     }
     return out;
 }

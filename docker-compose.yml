@@ -1,20 +1,21 @@
-# Full stack: API + PostgreSQL + Redis.
+# Full stack: API + MySQL + Redis.
 # Usage (when Docker is available): docker compose up --build
 # App waits for DB; ensure .env matches service names below or use env_file.
 
 services:
-  postgres:
-    image: postgres:16-alpine
+  mysql:
+    image: mysql:8.4
     environment:
-      POSTGRES_USER: blog
-      POSTGRES_PASSWORD: blog
-      POSTGRES_DB: blog
+      MYSQL_ROOT_PASSWORD: password
+      MYSQL_DATABASE: blog_db
+      MYSQL_USER: blog
+      MYSQL_PASSWORD: blog
     ports:
-      - '5432:5432'
+      - '3306:3306'
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - mysqldata:/var/lib/mysql
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U blog -d blog']
+      test: ['CMD-SHELL', 'mysqladmin ping -h 127.0.0.1 -uroot -ppassword']
       interval: 5s
       timeout: 5s
       retries: 5
@@ -39,21 +40,21 @@ services:
       NODE_ENV: production
       DATABASE_SYNC: 'true'
       PORT: 3000
-      DATABASE_HOST: postgres
-      DATABASE_PORT: 5432
+      DATABASE_HOST: mysql
+      DATABASE_PORT: 3306
       DATABASE_USER: blog
       DATABASE_PASSWORD: blog
-      DATABASE_NAME: blog
+      DATABASE_NAME: blog_db
       REDIS_HOST: redis
       REDIS_PORT: 6379
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-change-me-in-production-use-long-secret}
       JWT_ACCESS_EXPIRES_SEC: 900
       JWT_REFRESH_EXPIRES_DAYS: 7
     depends_on:
-      postgres:
+      mysql:
         condition: service_healthy
       redis:
         condition: service_healthy
 
 volumes:
-  pgdata:
+  mysqldata:

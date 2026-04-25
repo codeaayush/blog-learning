@@ -91,6 +91,11 @@ class EnvironmentVariables {
   @IsOptional()
   @IsString()
   USE_REDIS?: string;
+
+  /** 'true' | 'false' — when false, skip TypeORM and DB-backed modules. */
+  @IsOptional()
+  @IsString()
+  USE_DATABASE?: string;
 }
 
 function isEmpty(value: unknown): boolean {
@@ -111,25 +116,45 @@ function mergeDevelopmentDefaults(
   const out: Record<string, unknown> = { ...config };
   const prod = out.NODE_ENV === 'production';
 
-  const requiredInAllEnvs = [
-    'DATABASE_HOST',
-    'DATABASE_USER',
-    'DATABASE_PASSWORD',
-    'DATABASE_NAME',
-    'REDIS_HOST',
-    'JWT_ACCESS_SECRET',
-  ] as const;
+  if (isEmpty(out.USE_DATABASE)) {
+    out.USE_DATABASE = 'true';
+  }
+  if (isEmpty(out.USE_REDIS)) {
+    const defaultUseRedis =
+      prod || out.NODE_ENV === 'test' || process.env.CI === 'true';
+    out.USE_REDIS = defaultUseRedis ? 'true' : 'false';
+  }
 
-  const devDefaults: Record<(typeof requiredInAllEnvs)[number], string> = {
-    DATABASE_HOST: 'localhost',
-    DATABASE_USER: 'blog',
-    DATABASE_PASSWORD: 'blog',
-    DATABASE_NAME: 'blog',
-    REDIS_HOST: 'localhost',
+  const useDatabase = out.USE_DATABASE !== 'false';
+  const useRedis = out.USE_REDIS !== 'false';
+
+  const requiredKeys = ['JWT_ACCESS_SECRET'] as string[];
+  const devDefaults: Record<string, string> = {
     JWT_ACCESS_SECRET: 'development-only-jwt-secret-minimum-32-characters!',
   };
 
-  for (const key of requiredInAllEnvs) {
+  if (useDatabase) {
+    requiredKeys.push(
+      'DATABASE_HOST',
+      'DATABASE_USER',
+      'DATABASE_PASSWORD',
+      'DATABASE_NAME',
+    );
+    Object.assign(devDefaults, {
+      DATABASE_HOST: 'localhost',
+      DATABASE_USER: 'blog',
+      DATABASE_PASSWORD: 'blog',
+      DATABASE_NAME: 'blog',
+    });
+  }
+  if (useRedis) {
+    requiredKeys.push('REDIS_HOST');
+    Object.assign(devDefaults, {
+      REDIS_HOST: 'localhost',
+    });
+  }
+
+  for (const key of requiredKeys) {
     if (!isEmpty(out[key])) continue;
     if (prod) {
       throw new Error(
@@ -147,12 +172,6 @@ function mergeDevelopmentDefaults(
   }
   if (isEmpty(out.PORT)) {
     out.PORT = 3000;
-  }
-
-  if (isEmpty(out.USE_REDIS)) {
-    const defaultUseRedis =
-      prod || out.NODE_ENV === 'test' || process.env.CI === 'true';
-    out.USE_REDIS = defaultUseRedis ? 'true' : 'false';
   }
 
   return out;

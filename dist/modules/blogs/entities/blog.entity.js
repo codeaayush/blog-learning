@@ -72,7 +72,7 @@ __decorate([
     __metadata("design:type", String)
 ], Blog.prototype, "status", void 0);
 __decorate([
-    (0, typeorm_1.Column)({ name: 'published_at', type: 'timestamptz', nullable: true }),
+    (0, typeorm_1.Column)({ name: 'published_at', type: 'datetime', nullable: true }),
     __metadata("design:type", Object)
 ], Blog.prototype, "publishedAt", void 0);
 __decorate([

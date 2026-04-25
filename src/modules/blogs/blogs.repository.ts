@@ -104,11 +104,12 @@ export class BlogsRepository implements IBlogsRepository {
 
     // TODO: [CODE REVIEW] Escape special LIKE characters (%, _, \) in search input to prevent pattern injection
     if (params.search) {
+      const query = `%${params.search.toLowerCase()}%`;
       qb.andWhere(
         new Brackets((q) => {
-          q.where('blog.title ILIKE :q', { q: `%${params.search}%` }).orWhere(
-            'blog.content ILIKE :q',
-            { q: `%${params.search}%` },
+          q.where('LOWER(blog.title) LIKE :q', { q: query }).orWhere(
+            'LOWER(blog.content) LIKE :q',
+            { q: query },
           );
         }),
       );

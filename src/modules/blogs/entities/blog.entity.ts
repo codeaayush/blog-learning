@@ -49,7 +49,7 @@ export class Blog {
   @Column({ type: 'enum', enum: BlogStatus, default: BlogStatus.Draft })
   status: BlogStatus;
 
-  @Column({ name: 'published_at', type: 'timestamptz', nullable: true })
+  @Column({ name: 'published_at', type: 'datetime', nullable: true })
   publishedAt: Date | null;
 
   @Column({ name: 'view_count', type: 'int', default: 0 })

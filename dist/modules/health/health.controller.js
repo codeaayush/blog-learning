@@ -8,6 +8,9 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
+var __param = (this && this.__param) || function (paramIndex, decorator) {
+    return function (target, key) { decorator(target, key, paramIndex); }
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.HealthController = void 0;
 const common_1 = require("@nestjs/common");
@@ -15,6 +18,7 @@ const terminus_1 = require("@nestjs/terminus");
 const swagger_1 = require("@nestjs/swagger");
 const throttler_1 = require("@nestjs/throttler");
 const public_decorator_1 = require("../../common/decorators/public.decorator");
+const load_env_1 = require("../../load-env");
 let HealthController = class HealthController {
     health;
     db;
@@ -23,9 +27,13 @@ let HealthController = class HealthController {
         this.db = db;
     }
     check() {
-        return this.health.check([
-            () => this.db.pingCheck('database', { timeout: 3000 }),
-        ]);
+        const checks = [
+            async () => ({ app: { status: 'up' } }),
+        ];
+        if ((0, load_env_1.useDatabase)() && this.db) {
+            checks.push(() => this.db.pingCheck('database', { timeout: 3000 }));
+        }
+        return this.health.check(checks);
     }
 };
 exports.HealthController = HealthController;
@@ -42,6 +50,7 @@ exports.HealthController = HealthController = __decorate([
     (0, swagger_1.ApiTags)('health'),
     (0, throttler_1.SkipThrottle)(),
     (0, common_1.Controller)({ path: 'health', version: '1' }),
+    __param(1, (0, common_1.Optional)()),
     __metadata("design:paramtypes", [terminus_1.HealthCheckService,
         terminus_1.TypeOrmHealthIndicator])
 ], HealthController);
